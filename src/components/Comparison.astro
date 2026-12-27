@@ -1,0 +1,93 @@
+---
+import { policies, checked } from '../content/policies';
+const { detailed = false } = Astro.props;
+const featured = ['SWISS', 'Lufthansa', 'Ryanair', 'easyJet', 'British Airways', 'Pegasus'];
+const rows = detailed ? policies : policies.filter(policy => featured.includes(policy.name));
+---
+<section id="airlines" class="comparison">
+  <div class="sectionHead">
+    <h2>{detailed ? 'Cabin allowances' : 'Compare airlines'}</h2>
+    <span class="date">Updated {checked}</span>
+  </div>
+  <p class="explanation"><strong>Usury</strong> is our tongue-in-cheek rating of how restrictive each entry fare is. Higher scores mean tighter limits. <a href="/methodology/#usury">How we score</a></p>
+  {detailed && (
+    <div id="filters" hidden>
+      <label>Find an airline
+        <input type="search" id="airline-search" placeholder="Airline name" autocomplete="off" />
+      </label>
+      <label>Overhead bag
+        <select id="allowance">
+          <option value="">All allowances</option>
+          <option value="Extra">Costs extra</option>
+          <option value="Included">Included with personal item</option>
+          <option value="Single">One bag only</option>
+        </select>
+      </label>
+      <label>Sort by
+        <select id="order">
+          <option value="high">Highest Usury</option>
+          <option value="low">Lowest Usury</option>
+          <option value="name">Airline A–Z</option>
+        </select>
+      </label>
+      <p role="status" id="matches">{rows.length} airlines</p>
+    </div>
+  )}
+  <div class="columns headings" aria-hidden="true">
+    <span>Airline / fare</span><span>Usury</span><span>Under the seat</span><span>Overhead bag</span><span>Airport fee*</span>
+  </div>
+  <ul id="carriers" role="list">
+    {rows.map(({ name, fare, rating, personal, combined, overhead, overheadWeight, allowance, fee, conditions, source, fees }) => {
+      const Row = detailed ? 'summary' : 'a';
+      const content = (
+        <Row class="columns" href={detailed ? undefined : '/policies/#' + name.replaceAll(' ', '-')}>
+          <span class="carrier">{name}<small>{fare}</small></span>
+          <span class="rating">
+            <span class="sr">Usury </span><b>{rating.total}</b><small> / 10</small>
+            <span class="ticks" aria-hidden="true">
+              {Array.from({ length: 10 }, (_, i) => <i class:list={{ filled: i < rating.total }} />)}
+            </span>
+          </span>
+          <span class="personal">
+            <span class="sr">Under the seat </span>
+            {personal ? personal.join(' × ') + ' cm' : 'Size unspecified'}
+            {rating.limit && <small>{rating.limit} kg{combined && ' total'}</small>}
+          </span>
+          <span class="allowance">
+            <span class="sr">Overhead bag </span>
+            {allowance === 'Extra' ? 'Costs extra' : allowance === 'Single' ? 'One bag only' : 'Included'}
+            {fee && <small class="mobileFee">Airport {fee}*</small>}
+          </span>
+          <span class="fee"><span class="sr">Airport fee </span>{fee ?? '—'}</span>
+          <span class="icon" aria-hidden="true">{detailed ? '+' : '↗'}</span>
+        </Row>
+      );
+      return (
+        <li data-name={name} data-score={rating.total} data-allowance={allowance}>
+          {detailed ? (
+            <details id={name.replaceAll(' ', '-')}>
+              {content}
+              <div class="facts">
+                <div>
+                  <h3>Usury {rating.total}/10</h3>
+                  <p>Overhead rule <b>+{rating.overhead}</b></p>
+                  <p>Under-seat size{rating.litres ? ' · ' + rating.litres + ' L' : ' · unknown'} <b>+{rating.size}</b></p>
+                  <p>Weight{rating.limit ? ' · ' + rating.limit + ' kg' : ' · unspecified'} <b>+{rating.weight}</b></p>
+                </div>
+                <div>
+                  <h3>Cabin baggage</h3>
+                  <p>Overhead bag {overhead.join(' × ')} cm · {overheadWeight} kg{combined === overheadWeight && ' combined'}.</p>
+                  <p>{fee && <strong>{fee} at the airport. </strong>}{conditions}</p>
+                  <a href={source}>Airline policy ↗</a>
+                  {fees && <a href={fees}>More details ↗</a>}
+                </div>
+              </div>
+            </details>
+          ) : content}
+        </li>
+      );
+    })}
+  </ul>
+  <p class="note">* Airport fees are examples. Select an airline for the conditions and official sources. A dash means we have no verified example.</p>
+  {!detailed && <a class="arrow" href="/policies/">View all {policies.length} airlines ↗</a>}
+</section>

@@ -1,0 +1,36 @@
+---
+import Site from '../layouts/Site.astro';
+import Comparison from '../components/Comparison.astro';
+import { Image } from 'astro:assets';
+import backpack from '../assets/backpack.webp';
+---
+<Site description="Document a cabin baggage charge for a joint consumer complaint or compare European airlines’ baggage rules.">
+  <section class="hero">
+    <div>
+      <p class="label">European cabin baggage</p>
+      <h1>Charged<br />for a bag<span>?</span></h1>
+      <p class="intro">Tell us what the airline asked you to pay for your cabin bag. You can report a fee even if you didn’t pay it.</p>
+      <div class="actions">
+        <a class="button" href="/report/">Report a fee <span aria-hidden="true">↗</span></a>
+        <a class="arrow" href="#airlines">Compare airlines ↓</a>
+      </div>
+    </div>
+    <figure aria-label="Example under-seat bag measuring 40 by 30 by 15 centimetres">
+      <Image src={backpack} widths={[360, 660, 900]} sizes="(max-width: 740px) 235px, 325px" format="webp" quality={82} alt="Orange backpack with measurement lines" loading="eager" fetchpriority="high" />
+      <span class="measure height"><b>40 cm</b></span>
+      <span class="measure width"><b>30 cm</b></span>
+      <span class="measure depth"><b>15 cm</b></span>
+    </figure>
+  </section>
+  <section class="reportIntro">
+    <div>
+      <h2>How we use your report</h2>
+    </div>
+    <div>
+      <p>We compare what passengers on the same fare were charged at the airport and why. With your permission, we can use those figures in a joint complaint to the airline.</p>
+      <a class="arrow" href="/report/">Report a fee ↗</a>
+      <p class="note">No account or email required. You can withdraw a submitted report with a private code.</p>
+    </div>
+  </section>
+  <Comparison />
+</Site>

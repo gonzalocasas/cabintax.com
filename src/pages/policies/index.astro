@@ -1,0 +1,16 @@
+---
+import Site from '../../layouts/Site.astro';
+import Comparison from '../../components/Comparison.astro';
+---
+<Site title="Airlines" description="Compare entry fares and airport baggage charges on European flights.">
+  <div class="page">
+    <p class="label">European flights</p>
+    <h1>Airline rules</h1>
+    <p class="intro">Check the airline operating each flight. A ticket sold by one carrier can include a flight with different bag limits.</p>
+  </div>
+  <Comparison detailed />
+</Site>
+<script>
+  import { setupComparison } from '../../client/comparison';
+  setupComparison();
+</script>

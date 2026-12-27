@@ -1,0 +1,33 @@
+{
+  "name": "cabintax",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.0 <27"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "check": "astro check",
+    "test": "node --test worker/*.test.mjs",
+    "review": "node tools/build-review.mjs",
+    "build": "astro build",
+    "db:local": "wrangler d1 migrations apply REPORTS --local",
+    "preview": "wrangler dev --local --ip 127.0.0.1 --var INTAKE_ENABLED:true",
+    "inbox": "node tools/inbox.mjs",
+    "build:production": "node tools/production.mjs",
+    "deploy:dry": "wrangler deploy --env production --dry-run --outdir .wrangler/release",
+    "verify:release": "npm run check && npm test && npm run build:production && npm run deploy:dry"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "astro": "7.5.3",
+    "jsqr": "1.4.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@cloudflare/workers-types": "5.20261223.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "wrangler": "4.177.0"
+  }
+}

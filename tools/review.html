@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Cabin Tax | Private review</title>
+  <style>
+    body { font: 16px/1.55 system-ui, sans-serif; color: #191915; background: #faf8ef; margin: 5% auto; width: min(90%, 960px); }
+    h1 { font-size: 44px; letter-spacing: -.055em; line-height: 1.1; }
+    p { max-width: 72ch; }
+    label { display: block; padding: 12px 0; }
+    #rows label { border-top: 1px solid #b8b5aa; display: flex; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
+    #rows label:has(:disabled) { color: #605e54; }
+    #rows details { padding: 0 0 14px 25px; }
+    #rows summary { cursor: pointer; }
+    #rows img { display: block; max-width: 100%; margin: 12px 0; }
+    select, input, button { font: inherit; padding: 8px; max-width: 100%; }
+    button { border: none; border-radius: 5px; padding: 12px 20px; color: white; background: #191915; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: auto; }
+    pre { white-space: pre-wrap; font: inherit; padding: 20px; background: #fffef9; }
+    #status { border-left: 4px solid #ff5928; padding-left: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Review passenger reports</h1>
+  <p>Select a fresh inbox export or individual private report files. This tool works offline. Selecting files replaces the current batch.</p>
+  <input type="file" id="files" multiple accept=".json" aria-label="Passenger report files">
+  <p id="status" role="status"></p>
+  <section hidden id="review">
+    <label>Airline <select id="airline"></select></label>
+    <p>Check the source and permission for each report. Select only distinct incidents relevant to this complaint. Exclude withdrawn reports and any passenger who could be identified from the totals.</p>
+    <div id="rows"></div>
+    <h2>Joint complaint draft</h2>
+    <p>Review the wording and check the recipient’s remit before sharing.</p>
+    <pre id="draft"></pre>
+    <button type="button" disabled>Download draft</button>
+  </section>
+  <script>/* bundle */</script>
+</body>
+</html>

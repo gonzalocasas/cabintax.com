@@ -1,0 +1,59 @@
+---
+import Site from '../../layouts/Site.astro';
+import '../../styles/report.css';
+---
+<Site title="Withdraw a report" description="Use your private withdrawal code to remove a submitted report from Cabin Tax’s inbox.">
+  <article class="page withdraw">
+    <p class="label">Passenger reports</p>
+    <h1>Withdraw a report</h1>
+    <p>Enter the code you saved after submitting. This removes the report from the active inbox and future reviews. It can’t recall totals already shared.</p>
+    <form id="withdraw" method="post" autocomplete="off" hidden>
+      <label>Private withdrawal code
+        <input name="receipt" required spellcheck="false" autocapitalize="off" autocomplete="off" />
+      </label>
+      <button class="button" type="submit">Withdraw report</button>
+    </form>
+    <p id="result" role="status"></p>
+    <noscript>Enable JavaScript to withdraw your report.</noscript>
+    <a href="/privacy/">How we handle reports</a>
+  </article>
+</Site>
+<script>
+  import { withdrawalSchema } from '../../content/report';
+  const form = document.querySelector<HTMLFormElement>('#withdraw')!;
+  const result = document.querySelector<HTMLElement>('#result')!;
+  const button = form.querySelector('button')!;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const receipt = String(new FormData(form).get('receipt')).trim();
+    if (!withdrawalSchema.safeParse({ receipt }).success) {
+      result.textContent = 'Check the code in your receipt and try again.';
+      return;
+    }
+    button.disabled = true;
+    result.textContent = 'Checking your code…';
+    try {
+      const response = await fetch('/api/reports/withdraw', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ receipt }), credentials: 'omit', cache: 'no-store', redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
+      const { code } = await response.json();
+      if (response.ok && code === 'withdrawn') {
+        form.reset();
+        form.hidden = true;
+        result.textContent = 'Your report has been withdrawn from the active inbox.';
+      } else if (code === 'unknown') {
+        result.textContent = 'This code did not match a report. Check the code or whether your report has expired.';
+      } else {
+        result.textContent = code === 'limited' ? 'Please wait a minute and try again.' : 'Withdrawal is temporarily unavailable. Try again later.';
+      }
+    } catch {
+      result.textContent = 'We could not confirm withdrawal. Please try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  form.hidden = false;
+</script>

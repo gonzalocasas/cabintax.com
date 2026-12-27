@@ -1,0 +1,330 @@
+---
+import Site from '../layouts/Site.astro';
+import PhotoEditor from '../components/PhotoEditor.astro';
+import { airlines, fares, stages, reasons, outcomes, measures, responses, evidence, currencies, consentText, retentionDays } from '../content/report';
+import '../styles/report.css';
+
+const month = new Date().toISOString().slice(0, 7);
+---
+<Site title="Report a fee" description="Share a cabin baggage experience privately to help passengers challenge fees together.">
+  <div class="reportPage">
+    <div class="page">
+      <p class="label">Passenger reports</p>
+      <h1>Report a fee</h1>
+      <p class="intro">Tell us what happened on one flight. Your report can help passengers challenge baggage fees together.</p>
+    </div>
+    <div class="reportLayout">
+      <aside>
+        <h2>Your privacy</h2>
+        <p>We ask for the month of travel and what happened. You can leave the airport and fare blank. Only the photo copies you approve are sent.</p>
+        <p>Only authorised reviewers can see individual reports. With your permission, we may include totals in a joint complaint.</p>
+        <p><a href="/privacy/">How we handle reports</a></p>
+        <a href="/report/withdraw/">Withdraw a report</a>
+      </aside>
+      <form id="report" method="post" autocomplete="off" data-accepts-reports={String(process.env.CABINTAX_RELEASE !== 'true' || Boolean(import.meta.env.PUBLIC_PRIVACY_CONTACT && import.meta.env.PUBLIC_DATA_CONTROLLER))} hidden>
+        <p id="offline" class="note" hidden>Online submission is unavailable here. You can still save a copy on this device.</p>
+        <ol class="steps" aria-label="Report steps">
+          <li aria-current="step">Flight</li>
+          <li>Charge</li>
+          <li>Review</li>
+        </ol>
+        <fieldset>
+          <legend tabindex="-1">Which flight?</legend>
+          <div class="reportFields">
+            <label>Operating airline
+              <select name="airline" required>
+                <option value="">Select an airline</option>
+                {airlines.map(airline => <option>{airline}</option>)}
+              </select>
+            </label>
+            <label>Travel month
+              <input name="month" type="month" required min="1900-01" max={month} placeholder="YYYY-MM" pattern="[0-9]{4}-(0[1-9]|1[0-2])" />
+            </label>
+            <label>Departure airport <small>Optional</small>
+              <input name="departure" maxlength="3" pattern="[A-Za-z]{3}" placeholder="e.g. BCN" title="Three-letter airport code" />
+            </label>
+            <label>Fare name <small>Optional</small>
+              <select name="fare">
+                <option value="">Unknown or prefer not to say</option>
+                {fares.map(fare => <option>{fare}</option>)}
+              </select>
+            </label>
+            <label class="wide">Where did it happen?
+              <select name="stage" required>
+                <option value="">Select a stage</option>
+                {stages.map(stage => <option>{stage}</option>)}
+              </select>
+            </label>
+          </div>
+        </fieldset>
+        <fieldset hidden disabled>
+          <legend tabindex="-1">What happened?</legend>
+          <div class="reportFields">
+            <label class="wide">What did the airline charge?
+              <select name="outcome" required>
+                <option value="">Select an outcome</option>
+                <option value={outcomes[0]}>I paid a fee</option>
+                <option value={outcomes[1]}>I was quoted a fee but didn’t pay</option>
+                <option value={outcomes[2]}>My bag was refused or checked free</option>
+              </select>
+            </label>
+            <label>Amount before any refund
+              <input type="number" name="amount" required min="0.01" max="999999" step="0.01" inputmode="decimal" />
+            </label>
+            <label>Currency
+              <select name="currency" required>{currencies.map(currency => <option>{currency}</option>)}</select>
+            </label>
+            <label>Reason staff gave
+              <select name="reason" required>
+                <option value="">Select reason</option>
+                {reasons.map(reason => <option>{reason}</option>)}
+              </select>
+            </label>
+            <label>How did staff check your bag?
+              <select name="check" required>
+                <option value="">Select a check</option>
+                {measures.map(measure => <option>{measure}</option>)}
+              </select>
+            </label>
+            <details class="wide">
+              <summary>Bag measurements <small>Optional</small></summary>
+              <p>Enter the packed dimensions you measured, including handles and wheels.</p>
+              <div class="dimensions">
+                {['Height', 'Width', 'Depth', 'Weight'].map((name, index) => (
+                  <label>{name} ({index === 3 ? 'kg' : 'cm'})
+                    <input type="number" name={name} min="0.01" max={index === 3 ? 100 : 300} step="0.01" inputmode="decimal" />
+                  </label>
+                ))}
+              </div>
+            </details>
+            <label class="wide">Airline response
+              <select name="response">{responses.map(response => <option>{response}</option>)}</select>
+            </label>
+          </div>
+          <fieldset class="documents">
+            <legend>What records do you have?</legend>
+            <p>Tick any that apply. Keep your originals.</p>
+            {evidence.map(item => <label class="tick"><input type="checkbox" name="evidence" value={item} />{item}</label>)}
+          </fieldset>
+          <PhotoEditor />
+        </fieldset>
+        <fieldset hidden disabled>
+          <legend tabindex="-1">Review your report</legend>
+          <div id="summary"></div>
+          <div id="reviewPhotos" class="photoList"></div>
+          <label class="tick consent" id="permission">
+            <input type="checkbox" name="complaintPermission" />
+            {consentText}
+          </label>
+          <p class="note" id="retention">Reports expire after {retentionDays} days. Keep the private code you receive after submitting so you can withdraw your report.</p>
+          <button type="button" class="back" id="save">Save a private copy ↓</button>
+        </fieldset>
+        <p id="error" role="alert"></p>
+        <div id="challenge"></div>
+        <div class="actions">
+          <button type="button" id="back" class="back" hidden>Back</button>
+          <button type="submit" class="button">Continue →</button>
+        </div>
+        <p id="saved" role="status"></p>
+      </form>
+      <section id="receipt" class="receipt" hidden>
+        <h2 tabindex="-1">Report received</h2>
+        <p>Keep this code private. You’ll need it to <a href="/report/withdraw/">withdraw your report</a> later.</p>
+        <code id="receiptCode"></code>
+        <button type="button" class="button" id="downloadCode">Save withdrawal code ↓</button>
+        <p class="note">We can’t recover a lost code. Anyone with the code can withdraw the report.</p>
+      </section>
+      <noscript>Enable JavaScript to prepare and submit a report.</noscript>
+    </div>
+  </div>
+</Site>
+<script>
+  import { consentVersion, reportSchema, saveFile, type Report } from '../content/report';
+  import { createPhotoEditor, showPhotos } from '../client/photoEditor';
+  import { verifyPassenger } from '../client/turnstile';
+
+  const form = document.querySelector<HTMLFormElement>('#report')!;
+  const steps = Array.from(form.querySelectorAll<HTMLFieldSetElement>(':scope > fieldset'));
+  const progress = form.querySelectorAll('ol li');
+  const back = form.querySelector<HTMLButtonElement>('#back')!;
+  const next = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+  const error = document.querySelector<HTMLElement>('#error')!;
+  const saved = document.querySelector<HTMLElement>('#saved')!;
+  const outcome = form.querySelector<HTMLSelectElement>('[name=outcome]')!;
+  const response = form.querySelector<HTMLSelectElement>('[name=response]')!;
+  const id = crypto.randomUUID();
+  const receipt = crypto.randomUUID();
+  const permission = form.querySelector<HTMLInputElement>('[name=complaintPermission]')!;
+  const save = form.querySelector<HTMLButtonElement>('#save')!;
+  let online = false;
+  let siteKey: string | undefined;
+  let submitting = false;
+  let editing = false;
+  const photoEditor = createPhotoEditor(busy => {
+    editing = busy;
+    next.disabled = back.disabled = busy;
+  });
+  form.querySelector<HTMLInputElement>('[name=month]')!.max = new Date().toISOString().slice(0, 7);
+  let current = 0;
+  let report: Report;
+
+  function showStep(index: number) {
+    current = index;
+    error.textContent = '';
+    saved.textContent = '';
+    steps.forEach((step, i) => {
+      step.hidden = i !== index;
+      step.disabled = i !== index;
+      if (i === index) progress[i].setAttribute('aria-current', 'step');
+      else progress[i].removeAttribute('aria-current');
+    });
+    back.hidden = index === 0;
+    next.hidden = index === 2 && !online;
+    next.textContent = index === 2 ? 'Submit report ↗' : 'Continue →';
+    steps[index].querySelector('legend')!.focus();
+  }
+
+  function updateCharge() {
+    for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name=amount], [name=currency]')) {
+      field.disabled = outcome.value === 'No fee';
+      field.closest('label')!.hidden = field.disabled;
+    }
+    for (const option of response.options) {
+      if (option.value.endsWith('refund')) option.disabled = outcome.value !== 'Paid';
+    }
+    if (response.selectedOptions[0]?.disabled) response.selectedIndex = 0;
+  }
+
+  function review() {
+    if (editing) return;
+    steps[0].disabled = false;
+    const data = new FormData(form);
+    steps[0].disabled = true;
+    const field = (key: string) => String(data.get(key) ?? '').trim();
+    const sides = ['Height', 'Width', 'Depth'].map(key => field(key));
+    const result = reportSchema.safeParse({
+      version: 1, id, airline: field('airline'), month: field('month'),
+      departure: field('departure') || undefined,
+      fare: field('fare') || undefined, stage: field('stage'), reason: field('reason'),
+      check: field('check'), outcome: outcome.value, response: response.value,
+      amount: field('amount') ? Number(field('amount')) : undefined,
+      currency: field('currency') || undefined,
+      dimensionsCm: sides.some(Boolean) ? sides.map(Number) : undefined,
+      weightKg: field('Weight') ? Number(field('Weight')) : undefined,
+      evidence: data.getAll('evidence'), complaintPermission: false,
+      photos: photoEditor.photos.length ? [...photoEditor.photos] : undefined,
+    });
+    if (!result.success) {
+      const key = String(result.error.issues[0].path[0]);
+      const input = form.querySelector<HTMLInputElement>('[name="' + (key === 'dimensionsCm' ? 'Height' : key) + '"]');
+      if (input && steps[0].contains(input)) showStep(0);
+      error.textContent = key === 'dimensionsCm' ? 'Enter all three dimensions or leave them blank.'
+        : 'Check the ' + key + ' field. Use a flight month up to today and a name without personal details.';
+      input?.focus();
+      return;
+    }
+    report = result.data;
+    showPhotos(document.querySelector<HTMLElement>('#reviewPhotos')!, report.photos ?? []);
+    const rows = [
+      ['Flight', [report.airline, report.month, report.departure, report.fare].filter(Boolean).join(' · ')],
+      ['At the airport', [report.stage, report.reason, report.check].join(' · ')],
+      ['Charge', [report.outcome, report.amount?.toFixed(2), report.currency].filter(Boolean).join(' ')],
+      ['Bag', [report.dimensionsCm && report.dimensionsCm.join(' × ') + ' cm', report.weightKg && report.weightKg + ' kg'].filter(Boolean).join(' · ') || 'Unspecified'],
+      ['Airline response', report.response],
+      ['Records', report.evidence.join(', ') || 'None listed'],
+    ];
+    document.querySelector('#summary')!.replaceChildren(...rows.map(([label, value]) => {
+      const row = document.createElement('p');
+      const title = document.createElement('strong');
+      title.textContent = label;
+      row.append(title, value);
+      return row;
+    }));
+    showStep(2);
+  }
+
+  permission.addEventListener('change', () => { error.textContent = ''; });
+  outcome.addEventListener('change', updateCharge);
+  back.addEventListener('click', () => showStep(current - 1));
+  save.addEventListener('click', () => {
+    saveFile('cabin-tax-' + id + '.json', JSON.stringify({ ...report, complaintPermission: permission.checked }, null, 2), 'application/json');
+    saved.textContent = 'Download requested. This action only saves a copy on your device.';
+  });
+  document.querySelector('#downloadCode')!.addEventListener('click', () => {
+    saveFile('cabin-tax-withdrawal.txt', 'Private withdrawal code\n' + receipt + '\n' + location.origin + '/report/withdraw/', 'text/plain');
+  });
+
+  async function submitReport() {
+    if (!online || submitting) return;
+    if (!permission.checked) {
+      error.textContent = 'To submit, confirm your permission above. You can save a private copy without giving permission.';
+      permission.focus();
+      return;
+    }
+    submitting = true;
+    back.disabled = next.disabled = permission.disabled = true;
+    error.textContent = '';
+    let challenge: string | undefined;
+    try {
+      if (siteKey) {
+        saved.textContent = 'Checking for automated submissions…';
+        challenge = await verifyPassenger(siteKey);
+      }
+      saved.textContent = 'Submitting your report…';
+      const response = await fetch('/api/reports', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ receipt, consentVersion, challenge, report: { ...report, complaintPermission: true } }),
+        credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
+      });
+      const { code } = await response.json();
+      if (response.ok && code === 'received') {
+        const panel = document.querySelector<HTMLElement>('#receipt')!;
+        document.querySelector('#receiptCode')!.textContent = receipt;
+        form.reset();
+        form.hidden = true;
+        photoEditor.clear();
+        document.querySelector('#reviewPhotos')!.replaceChildren();
+        panel.hidden = false;
+        panel.querySelector('h2')!.focus();
+        return;
+      }
+      error.textContent = code === 'limited' ? 'Please wait a minute before trying again.'
+        : code === 'challenge' ? 'The verification expired. Please submit again.'
+        : code === 'conflict' ? 'This code was already used. Start a new report for a different incident.'
+        : code === 'invalid' ? 'Please review the report fields and try again.'
+        : 'Submission is temporarily unavailable. Try again or save a private copy.';
+    } catch {
+      error.textContent = siteKey && !challenge
+        ? 'The verification could not finish. Try again or save a private copy.'
+        : 'We could not confirm receipt. Retry on this page to avoid sending a duplicate.';
+    } finally {
+      submitting = false;
+      saved.textContent = '';
+      back.disabled = next.disabled = permission.disabled = false;
+    }
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (current === 0) {
+      showStep(1);
+    } else if (current === 1) {
+      review();
+    } else {
+      void submitReport();
+    }
+  });
+  updateCharge();
+  try {
+    const status = await fetch('/api/reports', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(5000) });
+    const result = await status.json();
+    online = status.ok && result.code === 'open' && form.dataset.acceptsReports === 'true';
+    siteKey = result.siteKey;
+  } catch {
+    online = false;
+  }
+  document.querySelector<HTMLElement>('#offline')!.hidden = online;
+  document.querySelector<HTMLElement>('#permission')!.hidden = !online;
+  document.querySelector<HTMLElement>('#retention')!.hidden = !online;
+  form.hidden = false;
+</script>

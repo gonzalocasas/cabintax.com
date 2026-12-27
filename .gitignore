@@ -1,0 +1,11 @@
+/.private/
+/CABINTAX_HANDOFF.md
+/Photos-1-001/
+.DS_Store
+node_modules/
+dist/
+dist-release/
+.astro/
+.wrangler/
+.env*
+.dev.vars*

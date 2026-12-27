@@ -1,0 +1,49 @@
+---
+import '../styles/site.css';
+const { title, description } = Astro.props;
+const links = [
+  ['Airlines', '/policies/'], ['Check my bag', '/check/'],
+  ['Your rights', '/rights/'], ['About', '/about/'],
+];
+const path = Astro.url.pathname;
+const pageTitle = title ? title + ' | Cabin Tax' : 'Cabin Tax | European cabin baggage fees';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(path, Astro.site)} />
+    <link rel="icon" href="/favicon.png" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL('/share.jpg', Astro.site)} />
+    <meta property="og:image:alt" content="Cabin Tax. Charged for a bag? An illustrated orange backpack with measurement lines." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={new URL(path, Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>{pageTitle}</title>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <div class="wrap bar">
+        <a href="/" class="brand"><span class="tag" aria-hidden="true"></span>Cabin Tax</a>
+        <nav aria-label="Main">
+          {links.map(([name, url]) => <a href={url} aria-current={path.startsWith(url) ? 'location' : undefined}>{name}</a>)}
+        </nav>
+        <a class="button accent" href="/report/" aria-current={path === '/report/' ? 'page' : undefined}>Report a fee <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+    <main id="main" class="wrap"><slot /></main>
+    <footer>
+      <div class="wrap bar">
+        <a href="/" class="brand"><span class="tag" aria-hidden="true"></span>Cabin Tax</a>
+        <a href="/methodology/">Methodology & corrections</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/policies/">Sources</a>
+      </div>
+    </footer>
+  </body>
+</html>

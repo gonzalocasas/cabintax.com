@@ -1,0 +1,35 @@
+---
+import { maxPhotos } from '../content/images';
+import '../styles/photos.css';
+---
+<section id="photos" class="photos">
+  <h3>Photo evidence <small>Optional</small></h3>
+  <p>Show only the amount, weight or bag you want us to see. Your original stays on this device.</p>
+  <div id="photoList" class="photoList"></div>
+  <label class="photoPicker">
+    <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
+    Add a photo <span aria-hidden="true">＋</span>
+  </label>
+  <p id="photoCount" class="note">Up to {maxPhotos} photos, 20 MB each. JPEG, PNG, WebP or supported HEIC files.</p>
+  <div id="editor" hidden>
+    <h3 tabindex="-1" id="editorTitle">Select what to share</h3>
+    <p id="instructions"></p>
+    <div class="photoStage">
+      <canvas tabindex="0" aria-label="Photo selection. Drag to mark a rectangle. Use arrow keys to move it and Shift with arrow keys to resize it." aria-describedby="instructions"></canvas>
+      <img id="preview" hidden alt="Exact redacted photo to be submitted" />
+    </div>
+    <p id="photoHint" class="note"></p>
+    <label id="confirmPhoto" class="tick" hidden>
+      <input type="checkbox" />
+      I checked this preview. Names, booking codes, barcodes, faces and other identifying details are hidden.
+    </label>
+    <div class="photoTools">
+      <button type="button" class="back" id="cancelPhoto">Cancel</button>
+      <button type="button" class="back" id="recrop" hidden>Change selection</button>
+      <button type="button" class="back" id="undoMask" hidden>Undo cover</button>
+      <button type="button" class="back" id="editPhoto" hidden>Edit again</button>
+      <button type="button" class="button" id="photoNext">Keep selection</button>
+    </div>
+  </div>
+  <p id="photoStatus" role="status"></p>
+</section>

@@ -1,0 +1,47 @@
+{
+  "name": "cabintax",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "observability": { "enabled": false },
+  "vars": { "INTAKE_ENABLED": "false", "ENVIRONMENT": "local" },
+  "d1_databases": [
+    {
+      "binding": "REPORTS",
+      "database_name": "cabintax-reports",
+      // Local development only. Set the actual binding and review the notice before launch.
+      "database_id": "3fc7e241-e06c-47f0-bfe0-079fc69a0781",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "cabintax-local-evidence" }],
+  "ratelimits": [
+    { "name": "REPORT_LIMIT", "namespace_id": "3101", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "triggers": { "crons": ["0 3 * * *"] },
+  "env": {
+    "production": {
+      "name": "cabintax",
+      "assets": { "directory": "./dist-release", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "cabintax.com", "custom_domain": true }],
+      "vars": { "ENVIRONMENT": "production", "INTAKE_ENABLED": "false" },
+      "d1_databases": [{
+        "binding": "REPORTS",
+        "database_name": "cabintax-reports-eu",
+        "database_id": "8a25afef-29af-45f7-8151-bdc588fa2164",
+        "jurisdiction": "eu",
+        "migrations_dir": "worker/migrations"
+      }],
+      "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "cabintax-evidence-eu", "jurisdiction": "eu" }],
+      "ratelimits": [
+        { "name": "REPORT_LIMIT", "namespace_id": "3102", "simple": { "limit": 10, "period": 60 } }
+      ],
+      "limits": { "cpu_ms": 100 },
+      "triggers": { "crons": ["0 3 * * *"] }
+    }
+  }
+}

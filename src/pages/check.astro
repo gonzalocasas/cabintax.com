@@ -1,0 +1,56 @@
+---
+import Site from '../layouts/Site.astro';
+---
+<Site title="Check my bag" description="Compare the size and weight of a packed bag with European airlines’ entry fare limits.">
+  <div class="page">
+    <p class="label">Under-seat allowance</p>
+    <h1>Check my bag</h1>
+    <p class="intro">Measure your packed bag, including wheels, handles and bulging pockets. Enter the three sides in any order.</p>
+  </div>
+  <form id="bag" method="post">
+    <div class="fields">
+      {['Height', 'Width', 'Depth', 'Weight'].map((label, index) => (
+        <label>{label} ({index === 3 ? 'kg' : 'cm'})
+          <input name={label} type="number" required={index < 3} min="0.01" step="any" placeholder={index === 3 ? 'Optional' : ''} />
+        </label>
+      ))}
+    </div>
+    <button class="button" type="submit">Compare sizes <span aria-hidden="true">↓</span></button>
+  </form>
+  <noscript><p>Use the <a href="/policies/">airline comparison</a> to check dimensions manually.</p></noscript>
+  <section id="results" aria-live="polite"></section>
+  <p class="note">This checks the published limits for a single under-seat bag. The airline may also require it to fit a sizer. Your measurements stay on this device.</p>
+</Site>
+<script>
+  import { policies } from '../content/policies';
+  const form = document.querySelector<HTMLFormElement>('#bag')!;
+  const results = document.querySelector<HTMLElement>('#results')!;
+  form.addEventListener('input', () => results.replaceChildren());
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const sides = ['Height', 'Width', 'Depth'].map(key => Number(data.get(key))).sort((a, b) => b - a);
+    const weight = Number(data.get('Weight'));
+    const rows = policies.map(policy => {
+      const { personal, rating } = policy;
+      const fits = personal?.every((limit, index) => sides[index] <= limit);
+      const status = fits === false ? 'Over size limit'
+        : rating.limit && weight > rating.limit ? 'Over weight limit'
+        : !personal ? 'Check size with airline'
+        : !rating.limit ? 'Within size limits'
+        : !weight ? 'Within size limits · check weight'
+        : 'Within size and weight limits';
+      const row = document.createElement('p');
+      const link = document.createElement('a');
+      link.href = '/policies/#' + policy.name.replaceAll(' ', '-');
+      link.textContent = policy.name + ' · ' + policy.fare;
+      const limits = [
+        personal && personal.join(' × ') + ' cm',
+        rating.limit && rating.limit + ' kg' + (policy.combined && !policy.weight ? ' total' : ''),
+      ].filter(Boolean);
+      row.append(link, limits.length ? status + ' (' + limits.join(', ') + ')' : status);
+      return row;
+    });
+    results.replaceChildren(...rows);
+  });
+</script>

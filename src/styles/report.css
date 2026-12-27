@@ -1,0 +1,76 @@
+.reportPage { max-width: 1080px; margin: auto; }
+.reportPage .page { padding: 45px 0 20px; }
+.reportPage h1 { font-size: clamp(45px, 5.4vw, 72px); margin: 16px 0; }
+.reportLayout {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: clamp(30px, 6vw, 80px);
+  border-top: 2px solid;
+  padding-top: 30px;
+}
+.reportLayout aside { font-size: 16px; }
+.reportLayout h2 { font-size: 26px; margin-bottom: 18px; }
+.reportLayout aside p { margin-bottom: 18px; color: var(--muted); }
+.reportLayout aside a { font-weight: 650; }
+.steps {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 620;
+  border-top: 4px solid var(--line);
+  padding-top: 7px;
+  color: var(--muted);
+}
+.steps [aria-current] { border-color: var(--orange); color: var(--ink); }
+#report fieldset { margin: 0; padding: 0; min-width: 0; border: none; }
+#report legend { font-size: 28px; letter-spacing: -.045em; font-weight: 730; padding: 0; margin-bottom: 22px; }
+#report legend:focus { outline: none; }
+.reportFields, .dimensions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.wide { grid-column: 1 / -1; }
+#report label { font-size: 15px; }
+#report small { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 4px; }
+#report input, #report select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid #77776e;
+  border-radius: 5px;
+  background: #fffef9;
+  padding: 10px 12px;
+  min-height: 47px;
+  color: var(--ink);
+  font: 400 16px/1.4 Inter, sans-serif;
+}
+#report details { padding-block: 16px; border-block: 1px solid var(--line); }
+#report summary { cursor: pointer; font-weight: 630; font-size: 16px; }
+#report details p, .documents p { font-size: 15px; margin: 12px 0; color: var(--muted); }
+#report .documents { margin-top: 24px; }
+#report .documents legend { font-size: 21px; margin: 0; }
+#report .tick:not([hidden]) { display: flex; gap: 12px; font-weight: 450; align-items: flex-start; padding: 6px 0; cursor: pointer; }
+#report .tick input { width: 19px; min-height: 19px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--ink); }
+#report .tick.consent { margin-top: 22px; font-weight: 600; }
+#summary p { display: grid; grid-template-columns: 1fr 2fr; padding: 12px 0; border-top: 1px solid var(--line); font-size: 16px; overflow-wrap: anywhere; }
+#report .actions { justify-content: flex-end; }
+.back { cursor: pointer; background: transparent; border: none; font: inherit; padding: 12px; text-decoration: underline; }
+#error, #saved { font-size: 15px; margin-top: 16px; }
+#error { color: #952a0d; }
+#report #offline { margin: 0 0 20px; }
+#report #save { padding-left: 0; margin-top: 12px; font-size: 15px; }
+.receipt code { display: block; overflow-wrap: anywhere; background: #efede4; padding: 18px; margin: 20px 0; font-size: 17px; }
+.receipt h2:focus { outline: none; }
+.withdraw { max-width: 600px; }
+.withdraw input { margin-bottom: 20px; }
+.withdraw p { margin-bottom: 20px; }
+@media (max-width: 740px) {
+  .reportLayout { grid-template-columns: 1fr; }
+  .reportLayout aside { order: 1; border-top: 1px solid; padding-top: 28px; }
+  .reportPage .page { padding-bottom: 24px; }
+  .reportFields { grid-template-columns: 1fr; gap: 16px; }
+  #summary p { grid-template-columns: 1fr; }
+}

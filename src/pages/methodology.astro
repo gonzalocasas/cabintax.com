@@ -1,0 +1,30 @@
+---
+import Site from '../layouts/Site.astro';
+const contact = import.meta.env.PUBLIC_PRIVACY_CONTACT;
+---
+<Site title="Methodology" description="How Cabin Tax reviews published fees, passenger accounts, corrections and airline replies.">
+  <article class="page">
+    <p class="label">Editorial standards</p>
+    <h1>Methodology</h1>
+    <h2>Airline rules</h2>
+    <p>We compare entry fares on European flights using each operator’s published conditions. Where we have a fee example, we show it in the source currency. Check the <a href="/policies/">specific conditions and sources</a> before comparing prices.</p>
+    <h2 id="usury">Usury rating</h2>
+    <p>Usury is our tongue-in-cheek name for how restrictive a fare is. The score runs from 0 to 10. A higher score means tighter cabin baggage limits. It expresses an editorial judgement about the fare and carries no legal meaning.</p>
+    <p>We add points for three restrictions on a passenger travelling without status benefits or paid extras.</p>
+    <ul>
+      <li><strong>Overhead bag.</strong> Add 5 points if it costs extra, 2 if the fare includes a single cabin bag and 0 if it includes both a cabin bag and a personal item.</li>
+      <li><strong>Under-seat size.</strong> Multiply the three maximum sides in centimetres and divide by 1,000. This gives the volume of the box the bag must fit inside. Add 3 points for up to 18 litres, 2 for over 18 through 24, 1 for over 24 through 30 and 0 above 30.</li>
+      <li><strong>Weight.</strong> Use the limit for a single under-seat bag, including any shared weight cap that applies when it travels alone. Add 2 points for up to 5 kg, 1 for over 5 through 8 kg and 0 above 8 kg.</li>
+    </ul>
+    <p>Missing limits earn zero points. A score can therefore understate restrictions where details are scarce. Airport fees vary by route and circumstance, so we show them separately.</p>
+    <p>For now, the score uses fare rules alone. If enough passengers report their experiences across airlines, we may add a complaint component based on reviewed reports with permission for aggregate use. We would publish the minimum sample and weighting first. Larger airlines can attract more reports simply because they carry more passengers.</p>
+    <h2>Case evidence</h2>
+    <p>Reported facts come from the passenger. A reviewed document supports the details it records. Independent corroboration requires a separate source. We label disputes and date changes. A single case tells us little about frequency.</p>
+    <h2>Joint complaints</h2>
+    <p>We ask for permission to use a report in a joint complaint. We check for duplicates and compare experiences by airline, fee and stage of travel. We distinguish a quoted price from a payment and record refunds separately. A complaint can describe patterns among participating passengers. It cannot establish how common those experiences are across all flights.</p>
+    <p>Our <a href="/report/">report form</a> lets you save a copy or submit a report privately. We ask for separate permission before publishing an individual account. See <a href="/privacy/">how we handle reports</a>.</p>
+    <h2>Corrections and right of reply</h2>
+    <p>We invite responses from affected organisations and record substantive corrections with the case. For a correction or reply, identify the page and passage, explain the change and link to supporting material. Keep personal data out of the message.</p>
+    {contact && <p>Email <a href={'mailto:' + contact}>{contact}</a> to send a correction or reply.</p>}
+  </article>
+</Site>

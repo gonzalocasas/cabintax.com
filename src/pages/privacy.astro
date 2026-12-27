@@ -1,0 +1,26 @@
+---
+import Site from '../layouts/Site.astro';
+import { retentionDays } from '../content/report';
+const contact = import.meta.env.PUBLIC_PRIVACY_CONTACT;
+const controller = import.meta.env.PUBLIC_DATA_CONTROLLER;
+---
+<Site title="Report privacy" description="What Cabin Tax collects, who can see a passenger report and how to withdraw it.">
+  <article class="page">
+    <p class="label">Passenger reports</p>
+    <h1>Report privacy</h1>
+    <p class="intro">You can report a fee without an account, name, email address or booking reference. Photos are optional.</p>
+    {contact && controller && <p>{controller} is responsible for how Cabin Tax handles your report. For questions or requests about your data, email <a href={'mailto:' + contact}>{contact}</a>.</p>}
+    <h2>What you share</h2>
+    <p>We ask about the airline, month of travel, baggage check, charge and outcome. The airport, fare and measurements are optional. You can list the documents you hold and keep the originals. Even without a name, an unusual combination of details could identify you.</p>
+    <h2>Redacting photos</h2>
+    <p>Choose only the part of the photo that shows the evidence. The editor discards the rest, covers the areas you mark in solid black and creates a new JPEG on your device. It removes the original filename and camera metadata. Only the copies you approve go with your report.</p>
+    <p>Automatic checks can miss details. Check each preview for names, codes, faces, reflections and anything else that could identify someone. If in doubt, leave the photo out. Reviewers can see the approved copies. We exclude photos from joint complaint drafts.</p>
+    <h2>How we use reports</h2>
+    <p>Only authorised Cabin Tax reviewers can access individual reports. With your permission, we include combined figures in complaints to airlines or consumer authorities. Publishing an individual account would require separate permission. You can save a copy on your own device without submitting it.</p>
+    <h2>How to withdraw</h2>
+    <p>Keep the private code you receive after submitting. Use it to <a href="/report/withdraw/">withdraw your report</a>. We remove the details from the active inbox and keep a record of the withdrawal to prevent accidental resubmission. We can’t recover a lost code. A withdrawal can’t recall totals already shared.</p>
+    <h2>Retention and hosting</h2>
+    <p>At submission, Cloudflare Turnstile checks for automated requests using browser and network signals. The check receives neither your report nor your photos.</p>
+    <p>We exclude reports from review after {retentionDays} days and clear expired records daily. Cloudflare processes network information to deliver the site and limit repeated requests. The report database stores no IP addresses. We use EU storage for reports and photos. Cloudflare database backups can retain earlier versions for up to 30 days. Reviewers refresh their private exports before preparing a complaint and discard superseded copies.</p>
+  </article>
+</Site>
