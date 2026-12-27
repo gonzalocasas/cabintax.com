@@ -40,7 +40,6 @@
       "ratelimits": [
         { "name": "REPORT_LIMIT", "namespace_id": "3102", "simple": { "limit": 10, "period": 60 } }
       ],
-      "limits": { "cpu_ms": 100 },
       "triggers": { "crons": ["0 3 * * *"] }
     }
   }

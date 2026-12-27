@@ -12,9 +12,9 @@ For local submissions, run `npm run db:local`, `npm run build` and `npm run prev
 
 After owner approval, authenticate interactively with `npx wrangler login` and check `npx wrangler whoami`. Verify the active cabintax.com zone, the account, any existing Worker and custom domain, and the intended private repository. Check the existing DNS records before attaching a route. Keep credentials in Cloudflare or a local credential store.
 
-The production environment targets the EU jurisdiction for both stores. Confirm the location and backup policy with the owner before provisioning. D1 jurisdiction is set at creation. Use an existing resource only if its account, jurisdiction and purpose match. The production binding resolves the database by name. Record the actual UUID in `env.production.d1_databases` once verified. Do not copy the local ID.
+The production environment uses the EU jurisdiction for both stores. D1 jurisdiction is set at creation. Use an existing resource only if its account, jurisdiction and purpose match. The production binding uses the verified database UUID in `env.production.d1_databases`. Do not copy the local ID.
 
-Run the following commands only for new, approved production resources.
+The production database and bucket already exist and the migrations have run. Use the creation commands only for new, approved resources. Obtain explicit approval for the 180-day R2 deletion rule before applying it.
 
 ```sh
 npx wrangler d1 create cabintax-reports-eu --jurisdiction eu
@@ -40,7 +40,7 @@ Use `npx wrangler deploy --env production` from the verified checkout to publish
 
 For Workers Builds, use the existing private repository, root directory, Node 26 and the verified production branch. Use `npm run verify:release` as the build command and `npx wrangler deploy --env production` as the deploy command. Disable non-production builds until preview access and data isolation are configured. A preview must never point at the production inbox.
 
-Before accepting reports, confirm the scheduled job, the privacy contact, the consent text, the production Turnstile configuration, operator access and the moderation process. Use a protected test environment with separate data and synthetic reports. Check a submission, a duplicate retry, a withdrawal and the next private export. Only after owner approval, change the production `INTAKE_ENABLED` value to `true`, rerun verification and deploy. Verify that the status endpoint returns `open`, a submission without a valid challenge is rejected, and a test report can be withdrawn.
+Before accepting reports, verify that HTTP redirects to HTTPS. Confirm the scheduled job, the privacy contact, the consent text, the production Turnstile configuration, operator access and the moderation process. Use a protected test environment with separate data and synthetic reports. Check a submission, a duplicate retry, a withdrawal and the next private export. Test the photo flow against the Workers Free plan CPU limit of 10 ms per request. Only after owner approval, change the production `INTAKE_ENABLED` value to `true`, rerun verification and deploy. Verify that the status endpoint returns `open`, a submission without a valid challenge is rejected, and a test report can be withdrawn.
 
 ## Operations
 

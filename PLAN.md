@@ -22,6 +22,8 @@ Help passengers compare the cost of taking a bag on European flights. Start with
 - [ ] Before enabling photo intake publicly, confirm the storage region, file limits, moderation process and how to handle any missed identifiers. Test mobile devices and supported formats.
 - [ ] Confirm the controller and rights contact, consent wording, recipients, hosting and backup locations, withdrawal process and retention period. Check restored data against withdrawals before using it. Complete Swiss and EU privacy review and obtain owner approval before public collection.
 - [x] Verify the Cloudflare account and zone, provision EU D1 and private R2 storage and apply the database migrations.
+- [x] Publish the site with submissions paused, attach the custom domain and verify the HTTPS pages and closed API.
+- [ ] Enable the HTTP to HTTPS redirect and verify it before accepting reports.
 - [ ] Confirm the R2 lifecycle rule, configure Turnstile and verify the inbox and withdrawal flow with synthetic data before opening public submissions.
 - [ ] Require separate permission and review before publishing individual records.
 
