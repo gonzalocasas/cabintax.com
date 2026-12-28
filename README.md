@@ -8,7 +8,7 @@ Use Node 26 LTS and npm. Run `npm ci` followed by `npm run dev` and open the loc
 
 ## Passenger reports
 
-The report form asks for a travel month, airline, charge, reason, checks and outcome. The departure airport, fare and measurements are optional. Passengers can list supporting records and attach up to three redacted photo excerpts. The form has no fields for names, contact information or booking references. Review the privacy notice at `/privacy/` before enabling collection.
+The report form asks for a travel month, airline, charge, reason, checks and outcome. The departure airport, fare and measurements are optional. Passengers can list supporting records and attach up to three redacted photo excerpts. Passengers use the same private code at `/report/status/` and `/report/withdraw/`. The code travels in the request body. Status checks show review and complaint progress and any request for more details.
 
 ### Photo evidence
 
@@ -25,13 +25,25 @@ D1 stores structured reports and private object references. R2 stores the approv
 3. Confirm permission to submit. The browser generates a private withdrawal code. Save it, then try `/report/withdraw/` to remove the report. A repeated submission with the same code and payload returns the original success. The database stores only a digest of the code.
 4. The Astro-only preview from `npm run dev` offers a local download when the API is unavailable. The production setting for intake defaults to off.
 
-### Private review
+### Private dashboard
+
+The Worker serves `/admin` behind Cloudflare Access. The dashboard reads D1 directly and checks the signed Access token, application audience, issuer and allowed email before every action. Both inboxes use status tabs and pages of 20 entries. The airline filter applies across report tabs. Open **Complaint and follow-up** to request details or update the complaint stage of a reviewed report. A passenger can reply with the displayed reference while keeping their private code secret.
+
+### Offline complaint drafting
 
 Run `npm run inbox` to export the latest ten active local reports with photos to `.private/inbox-local.json`. Use `npm run review` to build the offline reviewer at `.private/review.html`. Open it directly in a browser and select the fresh export. The public API has no list or read route.
 
 The production CLI requires authorised Cloudflare access. Use `npm run inbox -- --remote` for up to 250 reports without images or `npm run inbox -- --remote --photos` for ten with evidence. Add the printed `--before=...` cursor for the next batch. The tool writes each page to a separate file under `.private/`. Select the relevant files together in the reviewer. For local data, use `npm run inbox -- --metadata-only` for the larger batch.
 
 The reviewer validates files, excludes repeated IDs and disables selection without consent or an identified airline. Check provenance, withdrawals, duplicate incidents and reidentification risk before selecting reports for one airline. The draft uses aggregate counts and requires at least two reports. Closing the page clears its batch. Refresh the export before each use, including immediately before sending a complaint. Replace old files and delete obsolete drafts. Withdrawals clear the report data and leave a digest to prevent a retry restoring it.
+
+### Private email inbox
+
+Run `npm run db:local` and `npm run office` to open the local privacy inbox. Use the private loopback link printed in the terminal. Stop the server with Ctrl+C. The link expires when the server stops. The inbox shows the latest 100 entries in each view and lets you mark requests in progress, resolve them or reopen them. The Gmail link searches the first signed-in Google account by message ID, or by sender when no ID is available.
+
+For a local test, start `npx wrangler dev --local --ip 127.0.0.1 --var PRIVACY_FORWARD_TO:office@example.test` after building the site. Use Wrangler’s simulated email handler at `/cdn-cgi/local/email` with synthetic mail addressed to privacy@cabintax.com.
+
+The local email inbox remains available with `npm run office -- --remote` and authorised Wrangler access. The server only listens on loopback and reads D1 using the CLI. Keep the private link out of shared logs and messages. See [DEPLOY.md](DEPLOY.md) for the delivery setup.
 
 ### Before enabling collection
 

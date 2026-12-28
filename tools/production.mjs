@@ -13,7 +13,7 @@ execFileSync('node_modules/.bin/astro', ['build'], {
 });
 
 // Fail on unexpected assets, including documents, source maps or personal files.
-const allowed = /^(?:index\.html|404\.html|_headers|robots\.txt|sitemap\.xml|share\.jpg|favicon\.png|(?:report(?:\/withdraw)?|policies|rights|check|privacy|methodology|about)\/index\.html|_astro\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2|webp))$/;
+const allowed = /^(?:index\.html|404\.html|_headers|robots\.txt|sitemap\.xml|share\.jpg|favicon\.png|(?:report(?:\/(?:withdraw|status))?|policies|rights|check|privacy|methodology|about)\/index\.html|_astro\/[a-zA-Z0-9_.-]+\.(?:js|css|woff2|webp))$/;
 const root = 'dist-release';
 const paths = await readdir(root, { recursive: true, withFileTypes: true });
 for (const entry of paths) {

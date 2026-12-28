@@ -15,5 +15,8 @@
 /report/withdraw/*
   X-Robots-Tag: noindex
 
+/report/status/*
+  X-Robots-Tag: noindex
+
 /404.html
   X-Robots-Tag: noindex

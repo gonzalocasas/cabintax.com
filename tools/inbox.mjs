@@ -24,7 +24,8 @@ function wrangler(command, maxBuffer) {
 // Only an operator with database access can export reports. Never export withdrawal digests.
 function activeRows() {
   const sql = `SELECT rowid AS position, report, photo_key FROM reports
-    WHERE report IS NOT NULL AND ready = 1 AND submitted_at > unixepoch() - ${retentionDays * 86400}
+    WHERE report IS NOT NULL AND ready = 1 AND review_status <> 'excluded'
+    AND submitted_at > unixepoch() - ${retentionDays * 86400}
     ${cursor ? 'AND rowid < ' + Number(cursor) : ''}
     ORDER BY rowid DESC LIMIT ${batchSize}`;
   const [result] = JSON.parse(wrangler(['d1', 'execute', 'REPORTS', '--json', '--command', sql], 16 * 1024 * 1024));

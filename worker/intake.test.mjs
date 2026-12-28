@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import worker from './index.ts';
 import { storeReport, withdrawReport, expireReports } from './storage.ts';
 
@@ -26,6 +27,7 @@ function fixture(t) {
                 return column ? row?.[column] ?? null : row ?? null;
               },
               run: async () => ({ meta: query.run(...values) }),
+              all: async () => ({ results: query.all(...values) }),
             };
           },
           all: async () => ({ results: query.all() }),
@@ -50,8 +52,8 @@ function sample() {
   };
 }
 
-function request(env, body, origin = 'https://cabintax.com') {
-  return worker.fetch(new Request('https://cabintax.com/api/reports', {
+function request(env, body, origin = 'https://cabintax.com', path = '') {
+  return worker.fetch(new Request('https://cabintax.com/api/reports' + path, {
     method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }), env);
@@ -67,6 +69,112 @@ test('closed production, missing challenge, cross-origin and unconsented reports
   assert.equal((await request(env, { ...body, report: { ...body.report, complaintPermission: false } })).status, 400);
   assert.equal((await request(env, { ...body, report: { ...body.report, photos: ['not-an-image'] } })).status, 400);
   assert.equal(db.prepare('SELECT count(*) AS n FROM reports').get().n, 0);
+});
+
+test('dashboard requires a signed owner identity and hides withdrawn submissions', async t => {
+  const { env } = fixture(t);
+  const issuer = 'https://test-office.cloudflareaccess.com';
+  const owner = 'owner@example.test';
+  Object.assign(env, { ACCESS_ISSUER: issuer, ACCESS_AUD: 'test-inbox', ADMIN_EMAIL: owner });
+  const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
+  const key = await exportJWK(publicKey);
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(String(url), issuer + '/cdn-cgi/access/certs');
+    return Response.json({ keys: [{ ...key, kid: 'test' }] });
+  });
+  const signed = (email, aud = 'test-inbox') => new SignJWT({ email })
+    .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+    .setIssuer(issuer).setAudience(aud).setIssuedAt().setExpirationTime('5m').sign(privateKey);
+  const admin = (token, path = '', init = {}) => worker.fetch(new Request('https://cabintax.com/admin' + path, {
+    ...init, headers: { ...init.headers, 'Cf-Access-Jwt-Assertion': token },
+  }), env);
+  const receipt = crypto.randomUUID();
+  const report = sample();
+  await storeReport(env, receipt, report, 2);
+  for (const token of ['', 'invalid', await signed('other@example.test'), await signed(owner, 'other-app')]) {
+    assert.equal((await admin(token)).status, 403);
+    assert.equal((await admin(token, '?view=mail')).status, 403);
+  }
+  const token = await signed(owner);
+  const page = await admin(token);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('Cache-Control'), /no-store/);
+  assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
+  const html = await page.text();
+  assert.match(html, /SWISS/);
+  assert.ok(!html.includes(receipt));
+  const edit = { method: 'POST', headers: { Origin: 'https://cabintax.com' },
+    body: new URLSearchParams({ kind: 'report', id: '1-' + report.id, previous: 'new', next: 'reviewed' }) };
+  assert.equal((await admin(token, '', { ...edit, headers: { Origin: 'https://example.test' } })).status, 403);
+  assert.equal((await admin(token, '', { ...edit, headers: { Origin: 'null' } })).status, 403);
+  assert.equal((await admin(token, '', edit)).status, 303);
+  assert.match(await (await admin(token, '?status=reviewed')).text(), /70.00 EUR/);
+  const change = (kind, previous, next) => admin(token, '?status=reviewed&airline=SWISS', {
+    ...edit, body: new URLSearchParams({ kind, id: '1-' + report.id, previous, next }),
+  });
+  const filed = await change('complaint', '', 'filed');
+  assert.equal(filed.status, 303);
+  assert.equal(filed.headers.get('Location'), '/admin?status=reviewed&airline=SWISS');
+  assert.equal((await change('complaint', '', 'draft')).status, 409);
+  assert.equal((await change('details', '', 'fare')).status, 303);
+  const lookup = () => request(env, { receipt }, undefined, '/status');
+  const status = await lookup();
+  assert.match(status.headers.get('Cache-Control'), /no-store/);
+  assert.deepEqual(await status.json(), {
+    code: 'status', review: 'reviewed', complaint: 'filed', question: 'fare',
+    reference: 'CT-' + report.id.slice(0, 13), subscribed: 0,
+  });
+  assert.equal((await change('details', 'fare', '')).status, 303);
+  assert.equal((await (await lookup()).json()).question, null);
+  await withdrawReport(env, receipt);
+  assert.equal((await lookup()).status, 404);
+  assert.doesNotMatch(await (await admin(token)).text(), /70.00 EUR/);
+  assert.equal((await admin(token, '?photos=1-' + report.id)).status, 404);
+});
+
+test('email requires a separate opt-in and stays outside the report and status response', async t => {
+  const { env, db } = fixture(t);
+  const body = { receipt: crypto.randomUUID(), consentVersion: 2, report: sample(),
+    followUp: { email: 'passenger@example.test', permission: true } };
+  assert.equal((await request(env, body)).status, 409);
+  env.NOTIFICATIONS = { send: async () => { throw new Error('No mail on submission'); } };
+  env.NOTIFICATION_FROM = 'privacy@example.test';
+  assert.equal((await request(env, { ...body, followUp: { email: body.followUp.email } })).status, 400);
+  assert.equal((await request(env, body)).status, 201);
+  assert.equal((await request(env, body)).status, 200);
+  const row = db.prepare('SELECT report, contact_email FROM reports').get();
+  assert.equal(row.contact_email, body.followUp.email);
+  assert.ok(!row.report.includes(body.followUp.email));
+  const lookup = () => request(env, { receipt: body.receipt }, undefined, '/status');
+  const result = await (await lookup()).json();
+  assert.equal(result.subscribed, 1);
+  assert.ok(!JSON.stringify(result).includes(body.followUp.email));
+  assert.equal((await request(env, { receipt: body.receipt }, undefined, '/unsubscribe')).status, 200);
+  assert.equal((await (await lookup()).json()).subscribed, 0);
+  assert.equal(db.prepare('SELECT contact_email FROM reports').get().contact_email, null);
+});
+
+test('privacy mail is forwarded independently of report intake and retries preserve the operator status', async t => {
+  const { db, env } = fixture(t);
+  env.INTAKE_ENABLED = 'false';
+  env.PRIVACY_FORWARD_TO = 'office@example.test';
+  const forwarded = [];
+  const message = {
+    to: 'privacy@cabintax.com',
+    from: 'sender@example.test',
+    headers: new Headers({ 'message-id': '<test@example.test>', subject: 'Privacy request' }),
+    forward: async to => forwarded.push(to),
+  };
+  await worker.email(message, env);
+  db.prepare("UPDATE privacy_mail SET status = 'resolved'").run();
+  await worker.email(message, env);
+  assert.deepEqual(forwarded, ['office@example.test', 'office@example.test']);
+  assert.deepEqual(db.prepare('SELECT status FROM privacy_mail').all().map(row => row.status), ['resolved']);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM reports').get().n, 0);
+  db.prepare('UPDATE privacy_mail SET received_at = unixepoch() - 180 * 86400').run();
+  await worker.email({ ...message, headers: new Headers({ subject: 'New message' }) }, env);
+  await worker.scheduled({}, env);
+  assert.deepEqual(db.prepare('SELECT subject FROM privacy_mail').all().map(row => row.subject), ['New message']);
 });
 
 test('a failed photo write stays out of review and a retry uses the same object', async t => {

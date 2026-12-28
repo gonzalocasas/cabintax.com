@@ -1,0 +1,94 @@
+---
+import Site from '../../layouts/Site.astro';
+import '../../styles/report.css';
+---
+<Site title="Check status" description="Use your private report code to check review progress and see whether your report has been included in a joint complaint.">
+  <article class="page withdraw">
+    <p class="label">Passenger reports</p>
+    <h1>Check status</h1>
+    <p>Enter the private code you received after submitting your report. You can use the same code to withdraw it.</p>
+    <form id="lookup" method="post" autocomplete="off" hidden>
+      <label>Private report code
+        <input name="receipt" required spellcheck="false" autocapitalize="off" autocomplete="off" />
+      </label>
+      <button class="button" type="submit">Check status</button>
+    </form>
+    <p id="result" role="status"></p>
+    <section id="progress" hidden>
+      <h2 id="review"></h2>
+      <p id="complaint"></p>
+      <div id="question" hidden>
+        <h2>More details requested</h2>
+        <p id="detail"></p>
+        <p>Reply to <a href="mailto:privacy@cabintax.com">privacy@cabintax.com</a> with the reference below. Keep your private code and booking details to yourself.</p>
+        <p>Reference <strong id="reference"></strong></p>
+      </div>
+      <button class="back" type="button" id="unsubscribe" hidden>Stop email notifications</button>
+    </section>
+    <noscript><p>Enable JavaScript to check your report.</p></noscript>
+    <p><a href="/report/withdraw/">Withdraw a report</a></p>
+    <a href="/privacy/">How we handle reports</a>
+  </article>
+</Site>
+<script>
+  import { complaintStages, detailRequests, withdrawalSchema } from '../../content/report';
+  const form = document.querySelector<HTMLFormElement>('#lookup')!;
+  const button = form.querySelector('button')!;
+  const input = form.querySelector<HTMLInputElement>('input')!;
+  const progress = document.querySelector<HTMLElement>('#progress')!;
+  const result = document.querySelector<HTMLElement>('#result')!;
+  const unsubscribe = document.querySelector<HTMLButtonElement>('#unsubscribe')!;
+  const reviewLabels = { new: 'Awaiting review', reviewed: 'Reviewed', excluded: 'Excluded from joint complaints' };
+
+  input.addEventListener('input', () => {
+    result.textContent = '';
+    progress.hidden = true;
+  });
+
+  async function check(action: 'status' | 'unsubscribe') {
+    if (button.disabled) return;
+    const receipt = input.value.trim();
+    if (!withdrawalSchema.safeParse({ receipt }).success) {
+      result.textContent = 'Check the code in your receipt and try again.';
+      input.focus();
+      return;
+    }
+    button.disabled = input.disabled = unsubscribe.disabled = true;
+    result.textContent = action === 'status' ? 'Checking your report…' : 'Stopping email notifications…';
+    try {
+      const response = await fetch('/api/reports/' + action, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ receipt }), credentials: 'omit', cache: 'no-store', redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json();
+      if (response.ok && data.code === 'status') {
+        const label = reviewLabels[data.review as keyof typeof reviewLabels];
+        document.querySelector('#review')!.textContent = label;
+        document.querySelector('#complaint')!.textContent = data.complaint
+          ? 'Joint complaint · ' + complaintStages[data.complaint as keyof typeof complaintStages]
+          : 'Your report has yet to be included in a joint complaint.';
+        document.querySelector<HTMLElement>('#question')!.hidden = !data.question;
+        document.querySelector('#detail')!.textContent = detailRequests[data.question as keyof typeof detailRequests] ?? '';
+        document.querySelector('#reference')!.textContent = data.reference ?? '';
+        unsubscribe.hidden = !data.subscribed;
+        result.textContent = '';
+        progress.hidden = false;
+      } else if (response.ok && data.code === 'unsubscribed') {
+        unsubscribe.hidden = true;
+        result.textContent = 'Email notifications are off. Your report is still active.';
+      } else {
+        progress.hidden = true;
+        result.textContent = data.code === 'unknown' ? 'No active report matches this code. Check the code or whether your report has expired.'
+          : data.code === 'limited' ? 'Please wait a minute and try again.' : 'Please try again later.';
+      }
+    } catch {
+      result.textContent = 'The request could not be confirmed. Please try again.';
+    } finally {
+      button.disabled = input.disabled = unsubscribe.disabled = false;
+    }
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); void check('status'); });
+  unsubscribe.addEventListener('click', () => void check('unsubscribe'));
+  form.hidden = false;
+</script>

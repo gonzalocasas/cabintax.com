@@ -19,6 +19,7 @@ const month = new Date().toISOString().slice(0, 7);
         <p>We ask for the month of travel and what happened. You can leave the airport and fare blank. Only the photo copies you approve are sent.</p>
         <p>Only authorised reviewers can see individual reports. With your permission, we may include totals in a joint complaint.</p>
         <p><a href="/privacy/">How we handle reports</a></p>
+        <p><a href="/report/status/">Check status</a></p>
         <a href="/report/withdraw/">Withdraw a report</a>
       </aside>
       <form id="report" method="post" autocomplete="off" data-accepts-reports={String(process.env.CABINTAX_RELEASE !== 'true' || Boolean(import.meta.env.PUBLIC_PRIVACY_CONTACT && import.meta.env.PUBLIC_DATA_CONTROLLER))} hidden>
@@ -116,7 +117,17 @@ const month = new Date().toISOString().slice(0, 7);
             <input type="checkbox" name="complaintPermission" />
             {consentText}
           </label>
-          <p class="note" id="retention">Reports expire after {retentionDays} days. Keep the private code you receive after submitting so you can withdraw your report.</p>
+          <div id="notifications" hidden>
+            <label class="tick">
+              <input type="checkbox" id="followUp" />
+              Send me an email notification if more details are required to proceed with a collective complaint.
+            </label>
+            <label id="contactField" hidden>Email address
+              <input type="email" id="contactEmail" maxlength="254" autocomplete="email" disabled />
+              <small>We’ll use this address only for a follow-up request. You can turn off notifications with your private code.</small>
+            </label>
+          </div>
+          <p class="note" id="retention">Reports expire after {retentionDays} days. Save your private code to check status or withdraw your report.</p>
           <button type="button" class="back" id="save">Save a private copy ↓</button>
         </fieldset>
         <p id="error" role="alert"></p>
@@ -129,9 +140,9 @@ const month = new Date().toISOString().slice(0, 7);
       </form>
       <section id="receipt" class="receipt" hidden>
         <h2 tabindex="-1">Report received</h2>
-        <p>Keep this code private. You’ll need it to <a href="/report/withdraw/">withdraw your report</a> later.</p>
+        <p>Keep this code private. Use it to <a href="/report/status/">check status</a> or <a href="/report/withdraw/">withdraw your report</a>.</p>
         <code id="receiptCode"></code>
-        <button type="button" class="button" id="downloadCode">Save withdrawal code ↓</button>
+        <button type="button" class="button" id="downloadCode">Save private code ↓</button>
         <p class="note">We can’t recover a lost code. Anyone with the code can withdraw the report.</p>
       </section>
       <noscript>Enable JavaScript to prepare and submit a report.</noscript>
@@ -155,6 +166,9 @@ const month = new Date().toISOString().slice(0, 7);
   const id = crypto.randomUUID();
   const receipt = crypto.randomUUID();
   const permission = form.querySelector<HTMLInputElement>('[name=complaintPermission]')!;
+  const notifications = document.querySelector<HTMLElement>('#notifications')!;
+  const followUp = document.querySelector<HTMLInputElement>('#followUp')!;
+  const email = document.querySelector<HTMLInputElement>('#contactEmail')!;
   const save = form.querySelector<HTMLButtonElement>('#save')!;
   let online = false;
   let siteKey: string | undefined;
@@ -244,6 +258,11 @@ const month = new Date().toISOString().slice(0, 7);
   }
 
   permission.addEventListener('change', () => { error.textContent = ''; });
+  followUp.addEventListener('change', () => {
+    document.querySelector<HTMLElement>('#contactField')!.hidden = email.disabled = !followUp.checked;
+    email.required = followUp.checked;
+    if (!followUp.checked) email.value = '';
+  });
   outcome.addEventListener('change', updateCharge);
   back.addEventListener('click', () => showStep(current - 1));
   save.addEventListener('click', () => {
@@ -251,7 +270,7 @@ const month = new Date().toISOString().slice(0, 7);
     saved.textContent = 'Download requested. This action only saves a copy on your device.';
   });
   document.querySelector('#downloadCode')!.addEventListener('click', () => {
-    saveFile('cabin-tax-withdrawal.txt', 'Private withdrawal code\n' + receipt + '\n' + location.origin + '/report/withdraw/', 'text/plain');
+    saveFile('cabin-tax-code.txt', 'Private report code\n' + receipt + '\nCheck status: ' + location.origin + '/report/status/\nWithdraw: ' + location.origin + '/report/withdraw/', 'text/plain');
   });
 
   async function submitReport() {
@@ -262,7 +281,8 @@ const month = new Date().toISOString().slice(0, 7);
       return;
     }
     submitting = true;
-    back.disabled = next.disabled = permission.disabled = true;
+    const contact = followUp.checked ? { email: email.value.trim(), permission: true } : undefined;
+    back.disabled = next.disabled = permission.disabled = followUp.disabled = email.disabled = true;
     error.textContent = '';
     let challenge: string | undefined;
     try {
@@ -273,7 +293,7 @@ const month = new Date().toISOString().slice(0, 7);
       saved.textContent = 'Submitting your report…';
       const response = await fetch('/api/reports', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ receipt, consentVersion, challenge, report: { ...report, complaintPermission: true } }),
+        body: JSON.stringify({ receipt, consentVersion, challenge, followUp: contact, report: { ...report, complaintPermission: true } }),
         credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
       });
       const { code } = await response.json();
@@ -291,6 +311,7 @@ const month = new Date().toISOString().slice(0, 7);
       error.textContent = code === 'limited' ? 'Please wait a minute before trying again.'
         : code === 'challenge' ? 'The verification expired. Please submit again.'
         : code === 'conflict' ? 'This code was already used. Start a new report for a different incident.'
+        : code === 'notifications-unavailable' ? 'Email notifications are unavailable. Untick the email option to submit your report.'
         : code === 'invalid' ? 'Please review the report fields and try again.'
         : 'Submission is temporarily unavailable. Try again or save a private copy.';
     } catch {
@@ -300,7 +321,8 @@ const month = new Date().toISOString().slice(0, 7);
     } finally {
       submitting = false;
       saved.textContent = '';
-      back.disabled = next.disabled = permission.disabled = false;
+      back.disabled = next.disabled = permission.disabled = followUp.disabled = false;
+      email.disabled = !followUp.checked;
     }
   }
 
@@ -320,6 +342,7 @@ const month = new Date().toISOString().slice(0, 7);
     const result = await status.json();
     online = status.ok && result.code === 'open' && form.dataset.acceptsReports === 'true';
     siteKey = result.siteKey;
+    notifications.hidden = !online || result.notifications !== true;
   } catch {
     online = false;
   }

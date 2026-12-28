@@ -11,6 +11,15 @@ export const fares = [
 export const retentionDays = 180;
 export const consentVersion = 2;
 export const consentText = 'I agree that Cabin Tax may review my report and any photos I approved, and include the figures in a joint complaint to an airline or consumer authority.';
+export const complaintStages = {
+  draft: 'Included in a draft', filed: 'Filed', response: 'Response received', closed: 'Closed',
+};
+export const detailRequests = {
+  fare: 'Which fare did you book, and what cabin baggage did it include?',
+  charge: 'What amount and currency did the airline quote or charge, and did you pay it?',
+  measurement: 'How did staff measure your bag, and what dimensions or weight did they record?',
+  evidence: 'Which records do you have that show the fee or the baggage allowance?',
+};
 
 export const stages = ['Check-in', 'Bag drop', 'Boarding gate', 'Other', 'Unsure'] as const;
 export const reasons = ['Bag size', 'Bag weight', 'Too many bags', 'Fare allowance', 'Other', 'No reason given', 'Unsure'] as const;
@@ -57,6 +66,10 @@ export type Report = z.infer<typeof reportSchema>;
 export const submissionSchema = z.strictObject({
   receipt: z.uuidv4(),
   challenge: z.string().min(1).max(2048).optional(),
+  followUp: z.strictObject({
+    email: z.email().max(254),
+    permission: z.literal(true),
+  }).optional(),
   consentVersion: z.union([z.literal(1), z.literal(consentVersion)]),
   report: reportSchema.safeExtend({
     airline: z.enum(airlines),
@@ -64,7 +77,7 @@ export const submissionSchema = z.strictObject({
     destination: z.never().optional(),
     complaintPermission: z.literal(true),
   }),
-}).refine(data => !data.report.photos?.length || data.consentVersion === consentVersion);
+}).refine(data => (!data.report.photos?.length && !data.followUp) || data.consentVersion === consentVersion);
 export const withdrawalSchema = z.strictObject({ receipt: z.uuidv4() });
 
 export function saveFile(filename: string, contents: string, type: string) {

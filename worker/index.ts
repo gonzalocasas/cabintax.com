@@ -1,20 +1,27 @@
 import type { RateLimit } from '@cloudflare/workers-types';
 import { submissionSchema, withdrawalSchema } from '../src/content/report.ts';
 import { maxPhotos, maxPhotoChars } from '../src/content/images.ts';
-import { storeReport, withdrawReport, expireReports, type Storage } from './storage.ts';
+import { activeReport, digest, storeReport, withdrawReport, expireReports, type Storage } from './storage.ts';
+import { expireMail, handleMail } from './mail.ts';
+import { admin, type AdminEnv } from './admin.ts';
 
-interface Env extends Storage {
+interface Env extends Storage, AdminEnv {
   ASSETS: { fetch: typeof fetch };
   REPORT_LIMIT: RateLimit;
   INTAKE_ENABLED: string;
   ENVIRONMENT: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
+  PRIVACY_FORWARD_TO?: string;
 }
 
 function enabled(env: Env) {
   return env.INTAKE_ENABLED === 'true' &&
     (env.ENVIRONMENT === 'local' || (env.ENVIRONMENT === 'production' && !!env.TURNSTILE_SITE_KEY && !!env.TURNSTILE_SECRET));
+}
+
+function notificationsEnabled(env: Env) {
+  return !!env.NOTIFICATIONS && !!env.NOTIFICATION_FROM;
 }
 
 const reportBytes = 4096;
@@ -69,29 +76,49 @@ async function verifyChallenge(env: Env, token: string | undefined, hostname: st
 async function submit(env: Env, body: unknown, hostname: string) {
   const result = submissionSchema.safeParse(body);
   if (!result.success) return reply(400, 'invalid');
-  const { receipt, report, consentVersion, challenge } = result.data;
+  const { receipt, report, consentVersion, challenge, followUp } = result.data;
+  if (followUp && !notificationsEnabled(env)) return reply(409, 'notifications-unavailable');
   if (!await verifyChallenge(env, challenge, hostname)) return reply(403, 'challenge');
-  const status = await storeReport(env, receipt, report, consentVersion);
+  const status = await storeReport(env, receipt, report, consentVersion, followUp?.email);
   if (status === 'conflict') return reply(409, 'conflict');
   return reply(status === 'created' ? 201 : 200, 'received');
 }
 
-async function withdraw(env: Env, body: unknown) {
+async function manageReport(env: Env, body: unknown, action: string) {
   const result = withdrawalSchema.safeParse(body);
   if (!result.success) return reply(400, 'invalid');
-  return await withdrawReport(env, result.data.receipt) ? reply(200, 'withdrawn') : reply(404, 'unknown');
+  const { receipt } = result.data;
+  if (action === 'withdraw') {
+    return await withdrawReport(env, receipt) ? reply(200, 'withdrawn') : reply(404, 'unknown');
+  }
+  const key = await digest(receipt.toLowerCase());
+  const where = ' WHERE receipt_digest = ? AND ' + activeReport;
+  if (action === 'unsubscribe') {
+    const removed = await env.REPORTS.prepare('UPDATE reports SET contact_email = NULL' + where).bind(key).run();
+    return removed.meta.changes ? reply(200, 'unsubscribed') : reply(404, 'unknown');
+  }
+  const status = await env.REPORTS.prepare(
+    'SELECT review_status AS review, complaint_stage AS complaint, details_needed AS question, ' +
+    "contact_email IS NOT NULL AS subscribed, CASE WHEN details_needed IS NOT NULL THEN 'CT-' || substr(json_extract(report, '$.id'), 1, 13) END AS reference FROM reports" + where
+  ).bind(key).first();
+  if (!status) return reply(404, 'unknown');
+  return Response.json({ code: 'status', ...status }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export default {
+  email: handleMail,
+
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/admin' || url.pathname === '/admin/') return admin(request, env);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     const intake = url.pathname === '/api/reports';
-    if (!intake && url.pathname !== '/api/reports/withdraw') return reply(404, 'unknown');
+    const action = url.pathname.slice('/api/reports/'.length);
+    if (!intake && !['/api/reports/withdraw', '/api/reports/status', '/api/reports/unsubscribe'].includes(url.pathname)) return reply(404, 'unknown');
     if (intake && request.method === 'GET') {
       if (!enabled(env)) return reply(200, 'closed');
       return Response.json({
-        code: 'open', siteKey: env.ENVIRONMENT === 'production' ? env.TURNSTILE_SITE_KEY : undefined,
+        code: 'open', notifications: notificationsEnabled(env), siteKey: env.ENVIRONMENT === 'production' ? env.TURNSTILE_SITE_KEY : undefined,
       }, { headers: { 'Cache-Control': 'no-store' } });
     }
     if (request.method !== 'POST') return reply(405, 'method');
@@ -101,16 +128,16 @@ export default {
     try {
       // The address is used only for the edge rate limit. It is never written to D1.
       const address = request.headers.get('CF-Connecting-IP') || 'local';
-      const key = (intake ? 'submit:' : 'withdraw:') + address;
+      const key = (intake ? 'submit:' : 'manage:') + address;
       if (!(await env.REPORT_LIMIT.limit({ key })).success) return reply(429, 'limited');
       const body = await readBody(request, intake ? reportBytes + maxPhotos * maxPhotoChars : 256);
-      return intake ? await submit(env, body, url.hostname) : await withdraw(env, body);
+      return intake ? await submit(env, body, url.hostname) : await manageReport(env, body, action);
     } catch {
       return reply(503, 'unavailable');
     }
   },
 
   async scheduled(_event: unknown, env: Env) {
-    await expireReports(env);
+    await Promise.all([expireReports(env), expireMail(env.REPORTS)]);
   },
 };

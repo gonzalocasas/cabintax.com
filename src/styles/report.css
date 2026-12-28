@@ -55,6 +55,12 @@
 #report .tick:not([hidden]) { display: flex; gap: 12px; font-weight: 450; align-items: flex-start; padding: 6px 0; cursor: pointer; }
 #report .tick input { width: 19px; min-height: 19px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--ink); }
 #report .tick.consent { margin-top: 22px; font-weight: 600; }
+#notifications { margin-top: 14px; }
+#contactField:not([hidden]) { display: block; margin-top: 12px; }
+#contactField small { display: block; margin: 6px 0 0; }
+#progress { margin: 28px 0; padding-top: 24px; border-top: 2px solid; }
+#progress h2 { font-size: 28px; }
+#progress .back { padding-left: 0; }
 #summary p { display: grid; grid-template-columns: 1fr 2fr; padding: 12px 0; border-top: 1px solid var(--line); font-size: 16px; overflow-wrap: anywhere; }
 #report .actions { justify-content: flex-end; }
 .back { cursor: pointer; background: transparent; border: none; font: inherit; padding: 12px; text-decoration: underline; }

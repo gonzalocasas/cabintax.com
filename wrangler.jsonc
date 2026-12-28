@@ -4,7 +4,7 @@
   "compatibility_date": "2026-12-27",
   "workers_dev": false,
   "preview_urls": false,
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/admin", "/admin/*"] },
   "observability": { "enabled": false },
   "vars": { "INTAKE_ENABLED": "false", "ENVIRONMENT": "local" },
   "d1_databases": [
@@ -24,11 +24,11 @@
   "env": {
     "production": {
       "name": "cabintax",
-      "assets": { "directory": "./dist-release", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+      "assets": { "directory": "./dist-release", "binding": "ASSETS", "run_worker_first": ["/api/*", "/admin", "/admin/*"] },
       "workers_dev": false,
       "preview_urls": false,
       "routes": [{ "pattern": "cabintax.com", "custom_domain": true }],
-      "vars": { "ENVIRONMENT": "production", "INTAKE_ENABLED": "false" },
+      "vars": { "ENVIRONMENT": "production", "INTAKE_ENABLED": "true" },
       "d1_databases": [{
         "binding": "REPORTS",
         "database_name": "cabintax-reports-eu",

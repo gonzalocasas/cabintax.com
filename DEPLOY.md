@@ -1,6 +1,6 @@
 # Cabin Tax on Cloudflare
 
-The production Worker serves the static Astro build at cabintax.com and handles only /api/* requests. Public intake is off. The steps below distinguish local verification from account changes and launch.
+The production Worker serves the static Astro build at cabintax.com and handles the report API, private dashboard and incoming privacy email. Public submissions use the managed Turnstile widget. The steps below distinguish local verification from account changes and launch.
 
 ## Verify locally
 
@@ -32,15 +32,29 @@ Set the public build variables `PUBLIC_DATA_CONTROLLER` and `PUBLIC_PRIVACY_CONT
 
 Create a managed Turnstile widget for cabintax.com. Use the real production site key and secret in the production Worker. Enter these through Cloudflare or through the prompts from `wrangler secret put` after the initial closed deployment. Never include the secret in a build variable or client code. The Worker requires both keys to open intake and checks the returned hostname and action. Test the widget in a restricted environment before opening reports.
 
-Run `npm run verify:release` again and inspect the build. Check the production asset directory, the Worker bindings and the absence of private files, source maps and unapproved case pages. Confirm `INTAKE_ENABLED` is `false`.
+Run `npm run verify:release` again and inspect the build. Check the production asset directory, the Worker bindings and the absence of private files, source maps and unapproved case pages. Confirm `INTAKE_ENABLED` matches the approved intake state.
+
+## Dashboard access
+
+Protect `cabintax.com/admin` with a self-hosted Cloudflare Access application and a single email allow rule. Set `ACCESS_ISSUER` to the team URL including https, `ACCESS_AUD` to the application audience and `ADMIN_EMAIL` to the allowed address using production Worker secrets. Apply `0005_review.sql` before deploying the dashboard. Check that anonymous requests encounter the Access login and that the owner can see both inboxes. The Worker denies requests without a valid signed identity, including requests for photos and status changes.
 
 ## Publish only after approval
 
-Use `npx wrangler deploy --env production` from the verified checkout to publish the closed site and attach the custom domain. The configuration disables workers.dev and preview URLs. Verify HTTPS, canonical links, the sitemap, the form, cache headers and the closed endpoint. Confirm that the private evidence files and bucket are inaccessible over HTTP.
+Use `npx wrangler deploy --env production --keep-vars` from the verified checkout to publish the site and attach the custom domain. The configuration disables workers.dev and preview URLs. Verify HTTPS, canonical links, the sitemap, the form, cache headers and the intake status. Confirm that the private evidence files and bucket are inaccessible over HTTP.
 
 For Workers Builds, use the existing private repository, root directory, Node 26 and the verified production branch. Use `npm run verify:release` as the build command and `npx wrangler deploy --env production` as the deploy command. Disable non-production builds until preview access and data isolation are configured. A preview must never point at the production inbox.
 
 Before accepting reports, verify that HTTP redirects to HTTPS. Confirm the scheduled job, the privacy contact, the consent text, the production Turnstile configuration, operator access and the moderation process. Use a protected test environment with separate data and synthetic reports. Check a submission, a duplicate retry, a withdrawal and the next private export. Test the photo flow against the Workers Free plan CPU limit of 10 ms per request. Only after owner approval, change the production `INTAKE_ENABLED` value to `true`, rerun verification and deploy. Verify that the status endpoint returns `open`, a submission without a valid challenge is rejected, and a test report can be withdrawn.
+
+## Privacy email
+
+Apply `0006_follow_up.sql` before deploying the status page. The Free plan uses status checks for follow-up requests. Leave the `NOTIFICATIONS` email binding and `NOTIFICATION_FROM` unset until outbound mail to passengers is available and approved. The form then hides the opt-in and the Worker rejects submissions containing an email address. When enabled, an explicit request for details can send one notification per opted-in report. The email address stays outside the report JSON and exports.
+
+Cloudflare Email Routing sends privacy@cabintax.com to the Worker. The Worker forwards the original first, then indexes the sender, subject, receipt time and message ID in D1. Message bodies and attachments stay in the destination mailbox. An indexing failure can leave a message in Gmail without a matching inbox entry. Keep the mailbox as the delivery record.
+
+The daily Worker job deletes mail index entries after 180 days, measured from receipt. The office hides expired entries even before cleanup runs. Closing a mail entry only changes its status. The expiry does not delete the original from Gmail.
+
+After approval, apply migration `0004_privacy_mail.sql` to production and deploy the verified build with the direct forwarding rule still active. Set `PRIVACY_FORWARD_TO` through `npx wrangler secret put PRIVACY_FORWARD_TO --env production` using the existing verified destination. Confirm the secret name and the Worker version. Change only the privacy address rule from forwarding directly to invoking the `cabintax` Worker. Verify delivery and the inbox entry with an authorised test message. Restore the direct forwarding action if delivery fails. Keep the personal destination out of source control.
 
 ## Operations
 

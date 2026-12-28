@@ -6,31 +6,33 @@ export interface Storage {
   EVIDENCE: R2Bucket;
 }
 
+export const activeReport = 'report IS NOT NULL AND ready = 1 AND submitted_at > unixepoch() - ' + retentionDays * 86400;
+
 export async function digest(value: string) {
   const bytes = new TextEncoder().encode(value);
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function storeReport(env: Storage, receipt: string, report: Report, consentVersion: number) {
+export async function storeReport(env: Storage, receipt: string, report: Report, consentVersion: number, email?: string) {
   const key = await digest(receipt.toLowerCase());
   const { photos, ...record } = report;
   const payload = JSON.stringify(record);
-  const hash = await digest(JSON.stringify(report));
+  const hash = await digest(JSON.stringify(email ? { report, email } : report));
   let photoKey = photos?.length ? 'reports/' + crypto.randomUUID() : null;
 
   // Reserve the receipt first. A retry uses the same object key, and incomplete
   // uploads stay out of the reviewer until the photos are durably stored.
   const inserted = await env.REPORTS.prepare(
-    'INSERT INTO reports (receipt_digest, consent_version, report, payload_digest, photo_key, ready) ' +
-    'VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING'
-  ).bind(key, consentVersion, payload, hash, photoKey, photoKey ? 0 : 1).run();
+    'INSERT INTO reports (receipt_digest, consent_version, report, payload_digest, photo_key, ready, contact_email) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING'
+  ).bind(key, consentVersion, payload, hash, photoKey, photoKey ? 0 : 1, email ?? null).run();
   if (!inserted.meta.changes) {
     const row = await env.REPORTS.prepare(
       'SELECT report, payload_digest, photo_key, ready FROM reports WHERE receipt_digest = ?'
     ).bind(key).first<{ report: string | null; payload_digest: string | null; photo_key: string | null; ready: number }>();
     // Earlier local records stored the full payload inline.
-    if (!row?.report || (row.payload_digest ? row.payload_digest !== hash : row.report !== JSON.stringify(report))) {
+    if (!row?.report || (row.payload_digest ? row.payload_digest !== hash : email || row.report !== JSON.stringify(report))) {
       return 'conflict';
     }
     if (row.ready) return 'retry';
@@ -59,10 +61,13 @@ async function removeEvidence(env: Storage, photoKey: string) {
     .bind(photoKey).run();
 }
 
+const clearReport = 'UPDATE reports SET report = NULL, payload_digest = NULL, contact_email = NULL, ' +
+  'complaint_stage = NULL, details_needed = NULL, notification_state = NULL';
+
 export async function withdrawReport(env: Storage, receipt: string) {
   const key = await digest(receipt.toLowerCase());
   const row = await env.REPORTS.prepare(
-    'UPDATE reports SET report = NULL, payload_digest = NULL WHERE receipt_digest = ? RETURNING photo_key'
+    clearReport + ' WHERE receipt_digest = ? RETURNING photo_key'
   ).bind(key).first<{ photo_key: string | null }>();
   if (!row) return false;
   // Preserve a retryable cleanup reference if R2 is temporarily unavailable.
@@ -74,7 +79,7 @@ export async function expireReports(env: Storage) {
   const cutoff = Math.floor(Date.now() / 1000) - retentionDays * 86400;
   const incomplete = Math.floor(Date.now() / 1000) - 86400;
   await env.REPORTS.prepare(
-    'UPDATE reports SET report = NULL, payload_digest = NULL WHERE report IS NOT NULL ' +
+    clearReport + ' WHERE report IS NOT NULL ' +
     'AND (submitted_at <= ? OR (ready = 0 AND submitted_at <= ?))'
   ).bind(cutoff, incomplete).run();
   const { results } = await env.REPORTS.prepare(
