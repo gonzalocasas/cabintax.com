@@ -1,4 +1,4 @@
-import type { RateLimit } from '@cloudflare/workers-types';
+import type { ExecutionContext, RateLimit, SendEmail } from '@cloudflare/workers-types';
 import { submissionSchema, withdrawalSchema } from '../src/content/report.ts';
 import { maxPhotos, maxPhotoChars } from '../src/content/images.ts';
 import { activeReport, digest, storeReport, withdrawReport, expireReports, type Storage } from './storage.ts';
@@ -13,6 +13,7 @@ interface Env extends Storage, AdminEnv {
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
   PRIVACY_FORWARD_TO?: string;
+  OWNER_ALERTS?: SendEmail;
 }
 
 function enabled(env: Env) {
@@ -73,7 +74,22 @@ async function verifyChallenge(env: Env, token: string | undefined, hostname: st
   return result.success && result.hostname === hostname && result.action === 'report';
 }
 
-async function submit(env: Env, body: unknown, hostname: string) {
+async function notifyOwner(env: Env) {
+  if (!env.OWNER_ALERTS || !env.ADMIN_EMAIL) return;
+  try {
+    await env.OWNER_ALERTS.send({
+      from: 'alerts@cabintax.com',
+      to: env.ADMIN_EMAIL,
+      subject: 'Cabin Tax · New passenger report',
+      text: 'A new passenger report is ready for review.\n\nOpen the dashboard: https://cabintax.com/admin?status=new',
+    });
+  } catch {
+    // A delivery failure must never cause a passenger to retry a saved report.
+    console.error('Could not send the new report alert.');
+  }
+}
+
+async function submit(env: Env, body: unknown, hostname: string, ctx: ExecutionContext) {
   const result = submissionSchema.safeParse(body);
   if (!result.success) return reply(400, 'invalid');
   const { receipt, report, consentVersion, challenge, followUp } = result.data;
@@ -81,6 +97,7 @@ async function submit(env: Env, body: unknown, hostname: string) {
   if (!await verifyChallenge(env, challenge, hostname)) return reply(403, 'challenge');
   const status = await storeReport(env, receipt, report, consentVersion, followUp?.email);
   if (status === 'conflict') return reply(409, 'conflict');
+  if (status === 'created' && env.OWNER_ALERTS) ctx.waitUntil(notifyOwner(env));
   return reply(status === 'created' ? 201 : 200, 'received');
 }
 
@@ -108,7 +125,7 @@ async function manageReport(env: Env, body: unknown, action: string) {
 export default {
   email: handleMail,
 
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/admin' || url.pathname === '/admin/') return admin(request, env);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
@@ -131,7 +148,7 @@ export default {
       const key = (intake ? 'submit:' : 'manage:') + address;
       if (!(await env.REPORT_LIMIT.limit({ key })).success) return reply(429, 'limited');
       const body = await readBody(request, intake ? reportBytes + maxPhotos * maxPhotoChars : 256);
-      return intake ? await submit(env, body, url.hostname) : await manageReport(env, body, action);
+      return intake ? await submit(env, body, url.hostname, ctx) : await manageReport(env, body, action);
     } catch {
       return reply(503, 'unavailable');
     }

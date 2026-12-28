@@ -43,10 +43,16 @@ export async function storeReport(env: Storage, receipt: string, report: Report,
     await env.EVIDENCE.put(photoKey, JSON.stringify(photos), {
       httpMetadata: { contentType: 'application/json', cacheControl: 'private, no-store' },
     });
+    // Only the first completed upload becomes a new report. A concurrent retry
+    // must preserve the shared object and must not trigger a second alert.
     const completed = await env.REPORTS.prepare(
-      'UPDATE reports SET ready = 1 WHERE receipt_digest = ? AND photo_key = ? AND report IS NOT NULL'
+      'UPDATE reports SET ready = 1 WHERE receipt_digest = ? AND photo_key = ? AND report IS NOT NULL AND ready = 0'
     ).bind(key, photoKey).run();
     if (!completed.meta.changes) {
+      const ready = await env.REPORTS.prepare(
+        'SELECT ready FROM reports WHERE receipt_digest = ? AND photo_key = ? AND report IS NOT NULL'
+      ).bind(key, photoKey).first<number>('ready');
+      if (ready) return 'retry';
       // A withdrawal or expiry won the race with the object write.
       await env.EVIDENCE.delete(photoKey);
       return 'conflict';

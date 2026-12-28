@@ -2,7 +2,7 @@
 
 ## Live service
 
-As of 28 December 2026, [Cabin Tax](https://cabintax.com/) accepts passenger reports. The [status page](https://cabintax.com/report/status/) uses the private code issued at submission. The [owner dashboard](https://cabintax.com/admin) shows reports and privacy mail. Passengers check for requests for details on the status page. Email notifications are off on the Workers Free plan.
+As of 28 December 2026, [Cabin Tax](https://cabintax.com/) accepts passenger reports. The [status page](https://cabintax.com/report/status/) uses the private code issued at submission. The [owner dashboard](https://cabintax.com/admin) shows reports and privacy mail. Passengers check for requests for details on the status page. Passenger email notifications are off on the Workers Free plan.
 
 ## Public website
 
@@ -33,6 +33,7 @@ Help passengers compare the cost of taking a bag on European flights. Start with
 - [x] Restrict the dashboard to the owner through Cloudflare Access and verify the sign-in redirect. Review redacted photos on demand and save review decisions in D1.
 - [x] Route privacy mail through the Worker to the verified inbox. Confirm incoming messages appear in the private mail index.
 - [x] Deploy private status checks, complaint progress and requests for details. Add status tabs and pagination to both dashboard inboxes and retain the airline filter across report tabs.
+- [x] Notify the verified owner when a new report is ready for review. Keep the notification limited to a dashboard link.
 - [ ] Verify an end-to-end notification delivery test with an authorised recipient before enabling passenger alerts.
 - [ ] Enable optional follow-up emails once outbound delivery to passengers is available and approved.
 - [ ] Require separate permission and review before publishing individual records.

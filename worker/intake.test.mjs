@@ -52,12 +52,49 @@ function sample() {
   };
 }
 
-function request(env, body, origin = 'https://cabintax.com', path = '') {
+function request(env, body, origin = 'https://cabintax.com', path = '', ctx) {
   return worker.fetch(new Request('https://cabintax.com/api/reports' + path, {
     method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  }), env);
+  }), env, ctx);
 }
+
+test('only a newly saved report triggers a private owner alert, even on concurrent retries', async t => {
+  const { env } = fixture(t);
+  const messages = [];
+  const jobs = [];
+  const ctx = { waitUntil: job => jobs.push(job) };
+  env.ADMIN_EMAIL = 'owner@example.test';
+  env.OWNER_ALERTS = { send: async message => messages.push(message) };
+  const body = { receipt: crypto.randomUUID(), consentVersion: 2, report: sample() };
+  const submit = payload => request(env, payload, undefined, '', ctx);
+  assert.equal((await submit({ ...body, report: { ...body.report, complaintPermission: false } })).status, 400);
+  const results = await Promise.all([submit(body), submit(body)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 201]);
+  await Promise.all(jobs);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].to, env.ADMIN_EMAIL);
+  assert.match(messages[0].text, /https:\/\/cabintax.com\/admin/);
+  for (const value of [body.receipt, body.report.id, body.report.airline, body.report.currency]) {
+    assert.ok(!JSON.stringify(messages[0]).includes(value));
+  }
+  env.OWNER_ALERTS.send = async () => { throw new Error('Delivery unavailable'); };
+  t.mock.method(console, 'error', () => {});
+  const next = { ...body, receipt: crypto.randomUUID(), report: sample() };
+  assert.equal((await submit(next)).status, 201);
+  await Promise.all(jobs);
+  assert.equal((await submit(next)).status, 200);
+  assert.equal(jobs.length, 2);
+});
+
+test('simultaneous photo uploads complete once and preserve the evidence', async t => {
+  const { env, objects } = fixture(t);
+  const receipt = crypto.randomUUID();
+  const report = { ...sample(), photos: ['synthetic'] };
+  const results = await Promise.all([storeReport(env, receipt, report, 2), storeReport(env, receipt, report, 2)]);
+  assert.deepEqual(results.sort(), ['created', 'retry']);
+  assert.equal(objects.size, 1);
+});
 
 test('closed production, missing challenge, cross-origin and unconsented reports fail before storage', async t => {
   const { db, env } = fixture(t);

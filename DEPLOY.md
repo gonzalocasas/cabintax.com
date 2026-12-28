@@ -48,6 +48,8 @@ Before accepting reports, verify that HTTP redirects to HTTPS. Confirm the sched
 
 ## Privacy email
 
+The production `OWNER_ALERTS` binding sends a short notice from `alerts@cabintax.com` to the verified `ADMIN_EMAIL` after a new report is ready. It includes a link to the protected dashboard. Retries do not trigger another notice. Delivery runs in the background and failure leaves the saved report available for review.
+
 Apply `0006_follow_up.sql` before deploying the status page. The Free plan uses status checks for follow-up requests. Leave the `NOTIFICATIONS` email binding and `NOTIFICATION_FROM` unset until outbound mail to passengers is available and approved. The form then hides the opt-in and the Worker rejects submissions containing an email address. When enabled, an explicit request for details can send one notification per opted-in report. The email address stays outside the report JSON and exports.
 
 Cloudflare Email Routing sends privacy@cabintax.com to the Worker. The Worker forwards the original first, then indexes the sender, subject, receipt time and message ID in D1. Message bodies and attachments stay in the destination mailbox. An indexing failure can leave a message in Gmail without a matching inbox entry. Keep the mailbox as the delivery record.
